@@ -330,3 +330,332 @@ The named PostgreSQL volume remains available.
 - The application container runs with a non-root user.
 - The application uses Gunicorn instead of Flask's development server.
 ```
+---
+
+# Task 2: AWS Infrastructure Deployment
+
+## Overview
+
+The goal of this task was to build a secure, scalable, and highly available AWS infrastructure capable of hosting the Flask application.
+
+The infrastructure was provisioned manually using the AWS Management Console to understand how each AWS service works and how the different components integrate to build a secure and highly available environment.
+The deployed environment provides:
+
+- High availability across multiple Availability Zones.
+- Automatic instance replacement using Auto Scaling.
+- Secure network isolation using public and private subnets.
+- HTTPS access through an Application Load Balancer.
+- Secure secrets management using AWS Secrets Manager.
+- Secure administration using AWS Systems Manager (SSM).
+
+## AWS Services Used
+
+The infrastructure includes the following AWS services:
+
+- Amazon VPC
+- Public and Private Subnets
+- Internet Gateway
+- NAT Gateway
+- Route Tables
+- Security Groups
+- IAM Roles
+- Launch Template
+- Auto Scaling Group
+- Application Load Balancer
+- Target Group
+- EC2 Instances
+- AWS Secrets Manager
+- AWS Systems Manager
+- Amazon ECR
+
+## Architecture Diagram
+
+The following diagram illustrates the overall AWS architecture used to deploy the application.
+
+![Architecture Diagram](/screenshots/architecture.png)
+
+## Virtual Private Cloud (VPC)
+
+A dedicated Virtual Private Cloud (VPC) was created to isolate all project resources from other AWS environments.
+
+![VPC Overview](/screenshots/vpc.png)
+
+## Public and Private Subnets
+
+To improve availability and security, the infrastructure was distributed across multiple Availability Zones.
+
+- Public subnets host the Application Load Balancer.
+- Private subnets host the EC2 application instances.
+
+![Subnets](/screenshots/subnets.png)
+## Internet Gateway
+
+An Internet Gateway was attached to the VPC to provide internet connectivity for resources deployed in the public subnets.
+
+![Internet Gateway](/screenshots/getway.png)
+
+
+## Amazon RDS (PostgreSQL)
+
+Amazon RDS PostgreSQL was provisioned to provide a managed and persistent database service for the application.
+
+Using Amazon RDS eliminates the need to manage database installation, patching, backups, and recovery manually.
+
+![Amazon RDS](/screenshots/database.png)
+## DB Subnet Group
+
+A dedicated DB Subnet Group was created using private subnets to ensure that the PostgreSQL database is not directly accessible from the Internet.
+
+![DB Subnet Group](/screenshots/db-subnet-group.png)
+
+## Amazon Elastic Container Registry (ECR)
+
+The Docker image was pushed successfully to Amazon Elastic Container Registry (ECR).
+
+The application instances pull the image directly from the private ECR repository during deployment.
+
+![Amazon ECR](/screenshots/ecr.png)
+## AWS Secrets Manager
+
+AWS Secrets Manager was used to securely store the database credentials.
+
+Instead of storing sensitive information inside the application or source code, the EC2 instances retrieve the required secrets securely at runtime using the attached IAM Role.
+
+This approach improves security by preventing credentials from being exposed in the repository or configuration files.
+
+---
+
+## IAM Role
+
+An IAM Role was attached to the EC2 instances to grant temporary permissions without using AWS access keys.
+
+The role allows the instances to:
+
+- Retrieve secrets from AWS Secrets Manager.
+- Pull Docker images from Amazon ECR.
+- Register with AWS Systems Manager (SSM).
+
+This follows AWS security best practices by using temporary credentials instead of static keys.
+
+---
+
+## Launch Template
+
+A Launch Template was created to standardize the EC2 instance configuration.
+
+The template defines:
+
+- Amazon Linux AMI
+- Instance type
+- IAM Instance Profile
+- Security Groups
+- User Data bootstrap script
+
+Using a Launch Template ensures that every new instance launched by the Auto Scaling Group has the same configuration.
+
+---
+
+## Security Groups
+
+Security Groups were configured following the principle of least privilege.
+
+The rules allow:
+
+- HTTPS traffic to the Application Load Balancer.
+- Traffic from the Load Balancer to the application instances.
+- Database access only from the application instances.
+
+Direct public access to the EC2 instances and the database is not allowed.
+
+---
+
+## Systems Manager (SSM)
+
+AWS Systems Manager Session Manager was used to access EC2 instances securely without opening SSH to the Internet.
+
+This eliminates the need for public SSH access and reduces the attack surface while simplifying server administration.
+
+## Auto Scaling Group
+
+The application instances are managed by an Auto Scaling Group deployed across multiple Availability Zones.
+
+The Auto Scaling Group automatically replaces unhealthy instances and maintains the desired number of running application servers.
+
+---
+
+## Application Load Balancer
+
+An internet-facing Application Load Balancer distributes incoming HTTPS traffic across the healthy EC2 instances.
+
+This improves both availability and scalability while providing a single entry point for client requests.
+
+---
+
+## Target Group
+
+The Target Group performs health checks using the application's `/healthz` endpoint.
+
+Only healthy EC2 instances receive production traffic from the load balancer.
+
+# Task 3: Configuration and Deployment with Ansible
+
+## Overview
+
+In this task, Ansible was used to automate the configuration and deployment of the application on AWS EC2 instances.
+
+The deployment process installs the required software packages, configures Docker and NGINX, retrieves application secrets securely from AWS Secrets Manager, deploys the application container from Amazon Elastic Container Registry (ECR), and prepares the instances to serve traffic behind the Application Load Balancer.
+
+Automation ensures that every newly launched EC2 instance is configured consistently with minimal manual intervention.
+
+---
+
+## Ansible Project Structure
+
+The Ansible project is organized into reusable components to improve maintainability and scalability.
+
+The project contains:
+
+- Inventory
+- Playbooks
+- Roles
+- Templates
+- Variables
+- Handlers
+
+This modular structure makes it easier to maintain, extend, and reuse the automation code.
+
+---
+
+## Instance Configuration
+
+Fresh EC2 instances are configured automatically using Ansible.
+
+The playbooks perform the following tasks:
+
+- Install Docker
+- Install NGINX
+- Authenticate with Amazon ECR
+- Pull the latest application image
+- Create the application environment file
+- Start the Docker container
+- Configure the NGINX reverse proxy
+- Enable and start required services
+
+---
+
+## Secure Secret Management
+
+Sensitive information is not stored inside the repository.
+
+Database credentials are securely retrieved from AWS Secrets Manager during deployment using the IAM Role attached to the EC2 instances.
+
+This approach improves security and prevents credentials from being exposed in source code.
+
+---
+
+## Docker Deployment
+
+The application container is pulled directly from Amazon Elastic Container Registry (ECR).
+
+Docker is used to provide a consistent runtime environment across all EC2 instances.
+
+The container is configured to restart automatically to improve application availability.
+
+---
+
+## NGINX Reverse Proxy
+
+NGINX acts as a reverse proxy in front of the Flask application.
+
+Incoming client requests are forwarded to the Gunicorn application running inside the Docker container.
+
+This architecture improves performance and simplifies HTTPS configuration.
+
+---
+
+## HTTPS Configuration
+
+HTTPS was configured to secure communication between clients and the application.
+
+NGINX serves the application over HTTPS, while all HTTP requests are automatically redirected to HTTPS.
+
+This ensures that all client communication is encrypted.
+
+---
+
+## Deployment Validation
+
+After deployment, several validation steps were performed to verify that the infrastructure and application were functioning correctly.
+
+The following checks were completed successfully:
+
+- Successful Ansible playbook execution.
+- Successful communication with EC2 instances using AWS Systems Manager.
+- Application accessible through HTTPS.
+- Database connectivity verified successfully.
+- Healthy instances registered in the Target Group.
+- Automatic HTTP to HTTPS redirection confirmed.
+
+### Ansible Playbook Execution
+
+The Ansible playbook completed successfully on the target EC2 instances without any failed tasks.
+
+![Ansible Playbook](/screenshots/ansible-playbook.png)
+
+### AWS Systems Manager Validation
+
+AWS Systems Manager successfully executed the required association on the EC2 instances, confirming that remote management was functioning correctly.
+
+![SSM Association](/screenshots/ssm-association.png)
+
+### CloudShell Validation
+
+The deployment was further validated using AWS CloudShell.
+
+The validation included:
+
+- Auto Scaling Group verification
+- HTTPS endpoint testing
+- Database connectivity verification
+- Ansible syntax validation
+
+![CloudShell Validation](/screenshots/deployment-validation.png)
+
+### HTTPS Validation
+
+The application was successfully accessed through HTTPS.
+
+The validation confirmed that:
+
+- `/healthz` returned **HTTP 200 OK**.
+- `/db-check` returned **HTTP 200 OK**.
+- HTTP requests were automatically redirected to HTTPS.
+
+![HTTPS Validation](/screenshots/https-validation.png)
+
+### Target Group Health
+
+The Application Load Balancer Target Group reported all registered EC2 instances as healthy after deployment.
+
+![Target Group Health](/screenshots/target-group-health.png)
+
+---
+
+## Benefits of Automation
+
+Using Ansible provides several advantages:
+
+- Automated server configuration.
+- Consistent deployments across all instances.
+- Secure secret management.
+- Reduced manual configuration.
+- Faster provisioning of new instances.
+- Easier maintenance and future updates.
+
+---
+
+## Conclusion
+
+This project demonstrates a complete DevOps workflow, starting with local containerized application development using Docker Compose, followed by AWS infrastructure provisioning, and finally automated application deployment using Ansible.
+
+The resulting environment is secure, scalable, highly available, and fully reproducible using Infrastructure as Code and configuration management practices.
