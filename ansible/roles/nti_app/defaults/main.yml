@@ -1,0 +1,14 @@
+---
+aws_region: eu-north-1
+aws_account_id: "446272719327"
+ecr_repository: nti-devops-gp
+app_image_tag: task-1
+app_image: "{{ aws_account_id }}.dkr.ecr.{{ aws_region }}.amazonaws.com/{{ ecr_repository }}:{{ app_image_tag }}"
+secret_id: nti/task2/postgres
+app_dir: /opt/nti-app
+app_env_file: /opt/nti-app/.env
+app_port: 3000
+nginx_cert_dir: /etc/pki/tls/nti-task2
+nginx_cert_file: /etc/pki/tls/nti-task2/server.crt
+nginx_key_file: /etc/pki/tls/nti-task2/server.key
+nginx_http_mode: redirect

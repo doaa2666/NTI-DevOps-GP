@@ -372,13 +372,13 @@ The infrastructure includes the following AWS services:
 
 The following diagram illustrates the overall AWS architecture used to deploy the application.
 
-![Architecture Diagram](/screenshots/architecture.png)
+![Architecture Diagram](screenshots/architecture.png)
 
 ## Virtual Private Cloud (VPC)
 
 A dedicated Virtual Private Cloud (VPC) was created to isolate all project resources from other AWS environments.
 
-![VPC Overview](/screenshots/vpc.png)
+![VPC Overview](screenshots/vpc.png)
 
 ## Public and Private Subnets
 
@@ -387,12 +387,12 @@ To improve availability and security, the infrastructure was distributed across 
 - Public subnets host the Application Load Balancer.
 - Private subnets host the EC2 application instances.
 
-![Subnets](/screenshots/subnets.png)
+![Subnets](screenshots/subnets.png)
 ## Internet Gateway
 
 An Internet Gateway was attached to the VPC to provide internet connectivity for resources deployed in the public subnets.
 
-![Internet Gateway](/screenshots/getway.png)
+![Internet Gateway](screenshots/getway.png)
 
 
 ## Amazon RDS (PostgreSQL)
@@ -401,12 +401,12 @@ Amazon RDS PostgreSQL was provisioned to provide a managed and persistent databa
 
 Using Amazon RDS eliminates the need to manage database installation, patching, backups, and recovery manually.
 
-![Amazon RDS](/screenshots/database.png)
+![Amazon RDS](screenshots/database.png)
 ## DB Subnet Group
 
 A dedicated DB Subnet Group was created using private subnets to ensure that the PostgreSQL database is not directly accessible from the Internet.
 
-![DB Subnet Group](/screenshots/db-subnet-group.png)
+![DB Subnet Group](screenshots/db-subnet-group.png)
 
 ## Amazon Elastic Container Registry (ECR)
 
@@ -414,7 +414,7 @@ The Docker image was pushed successfully to Amazon Elastic Container Registry (E
 
 The application instances pull the image directly from the private ECR repository during deployment.
 
-![Amazon ECR](/screenshots/ecr.png)
+![Amazon ECR](screenshots/ecr.png)
 ## AWS Secrets Manager
 
 AWS Secrets Manager was used to securely store the database credentials.
@@ -600,13 +600,13 @@ The following checks were completed successfully:
 
 The Ansible playbook completed successfully on the target EC2 instances without any failed tasks.
 
-![Ansible Playbook](/screenshots/ansible-playbook.png)
+![Ansible Playbook](screenshots/ansible-playbook.png)
 
 ### AWS Systems Manager Validation
 
 AWS Systems Manager successfully executed the required association on the EC2 instances, confirming that remote management was functioning correctly.
 
-![SSM Association](/screenshots/ssm-association.png)
+![SSM Association](screenshots/ssm-association.png)
 
 ### CloudShell Validation
 
@@ -619,7 +619,7 @@ The validation included:
 - Database connectivity verification
 - Ansible syntax validation
 
-![CloudShell Validation](/screenshots/deployment-validation.png)
+![CloudShell Validation](screenshots/deployment-validation.png)
 
 ### HTTPS Validation
 
@@ -631,13 +631,13 @@ The validation confirmed that:
 - `/db-check` returned **HTTP 200 OK**.
 - HTTP requests were automatically redirected to HTTPS.
 
-![HTTPS Validation](/screenshots/https-validation.png)
+![HTTPS Validation](screenshots/https-validation.png)
 
 ### Target Group Health
 
 The Application Load Balancer Target Group reported all registered EC2 instances as healthy after deployment.
 
-![Target Group Health](/screenshots/target-group-health.png)
+![Target Group Health](screenshots/target-group-health.png)
 
 ---
 

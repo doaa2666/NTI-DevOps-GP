@@ -1,0 +1,17 @@
+[Unit]
+Description=NTI Flask application container
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Restart=always
+RestartSec=5
+ExecStartPre=-/usr/bin/docker rm -f nti-app
+ExecStart=/usr/bin/docker run --rm --name nti-app --log-driver=json-file --log-opt max-size=10m --log-opt max-file=3 --publish 127.0.0.1:{{ app_port }}:3000 --env-file {{ app_env_file }} {{ app_image }}
+ExecStop=/usr/bin/docker stop --time 10 nti-app
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target

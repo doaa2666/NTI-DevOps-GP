@@ -1,0 +1,7 @@
+---
+- name: Configure NTI Flask application hosts
+  hosts: app_test
+  become: true
+  gather_facts: true
+  roles:
+    - nti_app

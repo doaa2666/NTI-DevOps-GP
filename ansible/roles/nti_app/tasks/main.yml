@@ -1,0 +1,166 @@
+---
+- name: Install NGINX and TLS tools
+  ansible.builtin.dnf:
+    name:
+      - nginx
+      - openssl
+      - firewalld
+      - logrotate
+    state: present
+
+- name: Ensure host firewall is enabled
+  ansible.builtin.systemd:
+    name: firewalld
+    enabled: true
+    state: started
+
+- name: Check whether HTTPS and management SSH are already allowed
+  ansible.builtin.command: "firewall-cmd --zone=public --query-service={{ item }}"
+  loop:
+    - https
+    - ssh
+  register: firewall_service_check
+  changed_when: false
+  failed_when: false
+
+- name: Allow HTTPS and management SSH through host firewall
+  ansible.builtin.command:
+    argv:
+      - firewall-cmd
+      - --permanent
+      - --zone=public
+      - "--add-service={{ item.item }}"
+  loop: "{{ firewall_service_check.results }}"
+  when: item.rc != 0
+  changed_when: true
+
+- name: Apply allowed firewall services immediately
+  ansible.builtin.command:
+    argv:
+      - firewall-cmd
+      - --zone=public
+      - "--add-service={{ item.item }}"
+  loop: "{{ firewall_service_check.results }}"
+  when: item.rc != 0
+  changed_when: true
+
+- name: Ensure application directory exists
+  ansible.builtin.file:
+    path: "{{ app_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0750'
+
+- name: Install local secret-to-env renderer without embedding credentials
+  ansible.builtin.template:
+    src: render-env.sh.j2
+    dest: /usr/local/sbin/nti-render-app-env
+    owner: root
+    group: root
+    mode: '0700'
+
+- name: Fetch secret and update root-only app environment locally on EC2
+  ansible.builtin.command: /usr/local/sbin/nti-render-app-env
+  register: env_update
+  changed_when: "'ENV_CHANGED' in env_update.stdout"
+  no_log: true
+  notify: Restart NTI app
+
+- name: Authenticate Docker to Amazon ECR
+  ansible.builtin.shell: >-
+    aws ecr get-login-password --region {{ aws_region }}
+    | docker login --username AWS --password-stdin
+    {{ aws_account_id }}.dkr.ecr.{{ aws_region }}.amazonaws.com
+  args:
+    executable: /bin/bash
+  changed_when: false
+  no_log: true
+
+- name: Pull application image
+  ansible.builtin.command:
+    argv:
+      - docker
+      - pull
+      - "{{ app_image }}"
+  register: image_pull
+  changed_when: "'Downloaded newer image' in image_pull.stdout or 'Pull complete' in image_pull.stdout"
+
+- name: Install systemd unit for the application container
+  ansible.builtin.template:
+    src: nti-app.service.j2
+    dest: /etc/systemd/system/nti-app.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart NTI app
+
+- name: Ensure application service is enabled and running
+  ansible.builtin.systemd:
+    name: nti-app.service
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Create directory for instance TLS certificate
+  ansible.builtin.file:
+    path: "{{ nginx_cert_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+
+- name: Check whether instance TLS certificate already exists
+  ansible.builtin.stat:
+    path: "{{ nginx_cert_file }}"
+  register: instance_cert
+
+- name: Generate self-signed instance certificate once
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -x509
+      - -nodes
+      - -newkey
+      - rsa:2048
+      - -days
+      - '365'
+      - -keyout
+      - "{{ nginx_key_file }}"
+      - -out
+      - "{{ nginx_cert_file }}"
+      - -subj
+      - "/CN={{ ansible_facts.fqdn }}"
+      - -addext
+      - "subjectAltName=DNS:{{ ansible_facts.fqdn }},IP:{{ ansible_facts.default_ipv4.address }}"
+      - -addext
+      - extendedKeyUsage=serverAuth
+  when: not instance_cert.stat.exists
+  notify: Restart NGINX
+
+- name: Set private key permissions
+  ansible.builtin.file:
+    path: "{{ nginx_key_file }}"
+    owner: root
+    group: root
+    mode: '0600'
+
+- name: Install NGINX reverse proxy configuration
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: /etc/nginx/conf.d/nti-app.conf
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart NGINX
+
+- name: Validate NGINX configuration
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Ensure NGINX is enabled and running
+  ansible.builtin.systemd:
+    name: nginx
+    enabled: true
+    state: started

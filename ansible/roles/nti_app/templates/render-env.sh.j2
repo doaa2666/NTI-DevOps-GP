@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+install -d -o root -g root -m 0750 {{ app_dir }}
+tmp=$(mktemp {{ app_dir }}/.env.XXXXXX)
+trap 'rm -f "$tmp"' EXIT
+aws secretsmanager get-secret-value \
+  --secret-id '{{ secret_id }}' \
+  --region '{{ aws_region }}' \
+  --query SecretString \
+  --output text \
+| jq -er --arg app_port '{{ app_port }}' '[
+    "PORT=" + $app_port,
+    "DB_HOST=" + .host,
+    "DB_PORT=" + ((.port // 5432) | tostring),
+    "DB_NAME=" + (.dbname // "appdb"),
+    "DB_USER=" + .username,
+    "DB_PASSWORD=" + .password
+  ] | join("\n") + "\n"' > "$tmp"
+chown root:root "$tmp"
+chmod 0600 "$tmp"
+if ! cmp -s "$tmp" '{{ app_env_file }}'; then
+  mv -f "$tmp" '{{ app_env_file }}'
+  trap - EXIT
+  echo ENV_CHANGED
+fi

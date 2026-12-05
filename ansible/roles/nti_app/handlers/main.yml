@@ -1,0 +1,11 @@
+---
+- name: Restart NTI app
+  ansible.builtin.systemd:
+    name: nti-app.service
+    state: restarted
+    daemon_reload: true
+
+- name: Restart NGINX
+  ansible.builtin.systemd:
+    name: nginx
+    state: restarted
