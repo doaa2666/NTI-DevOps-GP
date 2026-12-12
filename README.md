@@ -1,42 +1,80 @@
-# NTI DevOps GP - Python Web App Deployment
+# NTI DevOps GP
 
-This project demonstrates a complete DevOps workflow for deploying a Flask application with PostgreSQL.
+A complete DevOps deployment project for a Python Flask application with PostgreSQL. The project covers local containerization, CI validation, AWS infrastructure, HTTPS, NGINX, Auto Scaling, Secrets Manager, RDS, and Ansible-based server configuration.
 
-The project covers containerization, CI automation, AWS infrastructure deployment, and automated configuration using Ansible.
+> All screenshots are stored in [`screenshots/`](screenshots/). Secret values, passwords, access keys, and private keys are intentionally excluded from this repository.
 
----
+## Architecture
 
-## Project Overview
+![Deployment architecture](screenshots/architecture.png)
 
-The project includes:
+The final request path is:
 
-- Docker containerization and local deployment
-- PostgreSQL database integration
-- CI pipeline using GitHub Actions
-- AWS infrastructure deployment
-- Auto Scaling Group and Application Load Balancer
-- Secure secrets management using AWS Secrets Manager
-- Automated server configuration and deployment using Ansible
+```text
+User
+  |
+  | HTTPS 443
+  v
+Application Load Balancer
+  |
+  | HTTPS 443
+  v
+EC2 instances in private subnets
+  |
+  | NGINX reverse proxy
+  v
+Docker container on 127.0.0.1:3000
+  |
+  | PostgreSQL 5432
+  v
+Amazon RDS PostgreSQL in private subnets
+```
 
----
+The Auto Scaling group runs two application instances in two Availability Zones. The ALB is the only public application entry point. The EC2 instances and RDS database do not have public IP addresses.
 
-## Documentation
+## Project objectives
 
-Complete implementation details, architecture diagrams, screenshots, and deployment steps are available in:
+| Task | Result |
+|---|---|
+| Task 1 | Flask and PostgreSQL run locally with Docker Compose, persistence, health checks, and GitHub Actions CI. |
+| Task 2 | AWS VPC, private/public subnets, NAT Gateway, RDS, ECR, Secrets Manager, ALB, HTTPS target group, and Auto Scaling are configured. |
+| Task 3 | Ansible is delivered through AWS Systems Manager State Manager. NGINX, Docker, the application service, TLS, firewall, and runtime validation are configured on the EC2 instances. |
 
-[DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md)
+## Application
 
----
+The supplied application contains these endpoints:
 
-## Project Structure
+| Endpoint | Purpose | Expected result |
+|---|---|---|
+| `/` | Application response | `Welcome to the Python App!` |
+| `/healthz` | Process health check | HTTP `200` while the Flask process is running |
+| `/db-check` | PostgreSQL connectivity check | HTTP `200` when PostgreSQL is reachable; HTTP `500` when it is unavailable |
+
+The application reads its configuration from environment variables:
+
+```text
+PORT
+DB_HOST
+DB_PORT
+DB_USER
+DB_PASSWORD
+DB_NAME
+```
+
+## Repository structure
 
 ```text
 .
+├── .github/workflows/ci.yml
 ├── ansible/
+│   ├── ansible.cfg
+│   ├── inventory.ini
+│   ├── requirements.yml
+│   ├── site.yml
+│   ├── state_manager.yml
+│   ├── README.md
+│   └── SUBMISSION.md
 ├── screenshots/
-├── .github/workflows/
-├── Dockerfile
-├── docker-compose.yml
 ├── app.py
 ├── db.py
 ├── requirements.txt
@@ -99,3 +137,14 @@ Technologies Used
 - AWS Systems Manager
 - NGINX
 - Ansible
+Author
+NTI DevOps GP Project
+
+بعد ما تحطيها:
+
+نفذي:
+
+```powershell
+git add README.md
+git commit -m "Update README with project overview and documentation link"
+git push origin refs/heads/task-1
